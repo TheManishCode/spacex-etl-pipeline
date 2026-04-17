@@ -1,46 +1,41 @@
-# SpaceX ETL Data Pipeline
+# SpaceX ETL Project
 
-A simple ETL project that fetches SpaceX launch data from the public API, cleans it, and loads it into PostgreSQL.
+This project extracts SpaceX launch data, transforms it into a clean schema, and loads it into PostgreSQL using incremental logic.
 
-## What This Project Does
+## Features
 
-- Extracts launch data from the SpaceX API endpoint:
-  - https://api.spacexdata.com/v5/launches
-- Transforms the raw payload into a cleaner tabular format
-- Loads the transformed data into a PostgreSQL table named launches
+- Extracts launch data from `https://api.spacexdata.com/v5/launches`
+- Cleans and normalizes payload fields
+- Incremental loading using `MAX(launch_date)` watermark
+- Duplicate protection with a database uniqueness constraint on `(mission_name, launch_date)`
+- Data quality checks (null checks, row-count sanity, launch date validity)
+- File-based ETL logging to `pipeline.log`
 
-## Project Structure
+## Folder Structure
 
-- etl/extract.py: Calls the SpaceX API and returns a pandas DataFrame
-- etl/transform.py: Selects and cleans fields
-- etl/load.py: Writes data to PostgreSQL using SQLAlchemy
-- etl/pipeline.py: Orchestrates extract -> transform -> load
-- requirements.txt: Python dependencies
-- .env.example: Sample database environment variables
+- `etl/extract.py`: Fetches SpaceX launches with retry handling
+- `etl/transform.py`: Selects and normalizes fields
+- `etl/load.py`: Incremental PostgreSQL load + uniqueness protection
+- `etl/quality.py`: Data quality validation queries
+- `etl/pipeline.py`: ETL orchestration and logging
+- `.env.example`: Required database environment variables template
 
-## Data Fields Loaded
+## Data Model
 
-The pipeline keeps and transforms these fields:
+The `launches` table stores:
 
-- mission_name (from name)
-- launch_date (from date_utc, parsed as datetime)
-- success
-- details
-
-## Prerequisites
-
-- Python 3.10+
-- PostgreSQL running locally or remotely
-- A database created for this pipeline (example: spacex_db)
+- `mission_name`
+- `launch_date`
+- `success`
+- `details`
 
 ## Setup
 
-1. Clone the repository and move into the project folder.
-2. Create and activate a virtual environment.
-3. Install dependencies.
-4. Create your .env file.
+1. Create and activate a virtual environment.
+2. Install dependencies.
+3. Create `.env` from `.env.example` and fill values.
 
-Example (PowerShell on Windows):
+PowerShell example:
 
 ```powershell
 python -m venv .venv
@@ -49,42 +44,34 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Then edit .env with your actual PostgreSQL credentials.
+Required `.env` keys:
 
-Required environment variables:
+- `DB_USER`
+- `DB_PASSWORD`
+- `DB_HOST`
+- `DB_PORT`
+- `DB_NAME`
 
-- DB_USER
-- DB_PASSWORD
-- DB_HOST
-- DB_PORT
-- DB_NAME
+## Run Locally
 
-## Run the Pipeline
-
-Run from the repository root:
+From this folder:
 
 ```powershell
 python -m etl.pipeline
 ```
 
-## Notes
+## Behavior Notes
 
-- On API rate limiting (HTTP 429), extraction retries up to 5 times with a 5-second wait.
-- The loader currently uses if_exists="replace", so each run replaces the launches table.
+- If the table is empty, all valid rows are inserted.
+- On later runs, only rows with `launch_date > last_loaded_launch_date` are inserted.
+- Uniqueness and deduplication are enforced to avoid duplicate launches.
+- On load failures, exceptions are logged and re-raised (fail-fast behavior).
 
-## Troubleshooting
+## Airflow Integration
 
-- Connection errors:
-  - Verify PostgreSQL is running and reachable from your host.
-  - Confirm .env values are correct.
-- psycopg2 install issues:
-  - Ensure you are using the virtual environment and reinstall dependencies.
-- Module import errors:
-  - Run using python -m etl.pipeline from the project root, not from inside etl.
+This ETL is orchestrated from the parent project via DAG `spacex_etl_pipeline` with:
 
-## Future Improvements
+- `run_spacex_pipeline`
+- `run_data_quality_checks`
 
-- Incremental loads instead of full table replacement
-- Add logging instead of print statements
-- Add automated tests for each ETL stage
-- Add scheduling (Task Scheduler, cron, or orchestration tool)
+See `../airflow_project/README.md` for orchestration setup and run commands.
