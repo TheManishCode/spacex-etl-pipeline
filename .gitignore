@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+*/.venv/
+
+# Environment files
+.env
+*.env
+
+# IDE/editor
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Project-specific runtime artifacts
+.qodo/
+airflow_project/logs/
+airflow_project/airflow_home/
+airflow_project/airflow_venv/
+airflow_project/__pycache__/
+spacex-etl_project/__pycache__/
+spacex-etl_project/pipeline.log
